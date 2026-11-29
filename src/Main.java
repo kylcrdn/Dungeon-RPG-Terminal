@@ -1,3 +1,16 @@
+/*
+ * Autores: Kyle Cardano y Al Frances Doydoy
+ *
+ * Nuestro juego es un RPG por turnos en una mazmorra de cinco plantas.
+ * El jugador elige guerrero, mago o arquero y se enfrenta a un enemigo por planta.
+ *
+ * En cada turno decide si atacar, defenderse, beber una poción o usar el
+ * ataque especial que desbloquea con un golpe crítico. Entre las plantas
+ * puede gastar el oro ganado en armas y pociones o guardarlo para después.
+ *
+ * Se gana al derrotar a Lucifer en la quinta planta. Se pierde si la vida
+ * del héroe llega a cero en cualquier combate.
+ */
 
 import java.util.Scanner;
 
