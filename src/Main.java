@@ -1,23 +1,16 @@
-/*
- * DUNGEON RPG
- * Authors: [Name1 Lastname1] and [Name2 Lastname2]
- *
- * 1. What is it about? Beat 5 floors of a dungeon, one enemy per floor.
- *    Win gold after each floor and buy weapons or potions in the shop.
- * 2. How is a game? Choose a name and a class, fight on each floor,
- *    then decide what to buy in the shop.
- * 4. Win: beat all 5 floors. Lose: HP reaches 0.
- */
 
-import java.util.Locale;
-import java.util.Random;
 import java.util.Scanner;
 
 public class Main {
 
-    // Locale.US so decimals are typed with a dot (2.5)
-    static Scanner sc = new Scanner(System.in).useLocale(Locale.US);
-    static Random r = new Random();
+    static Scanner sc = new Scanner(System.in);
+
+    static final int POTION_HEAL = 30;
+
+    // Shared player variables, used by playGame() and fight()
+    static int hp;
+    static int potions;
+    static boolean specialReady;
 
     // Main menu: repeats until the player quits
     public static void main(String[] args) {
@@ -30,18 +23,14 @@ public class Main {
             System.out.print("Choose: ");
             option = askOption(1, 3);
 
-            switch (option) {
-                case 1:
-                    playGame();
-                    break;
-                case 2:
-                    System.out.println("Beat the enemy on all 5 floors.");
-                    System.out.println("Spend your gold in the shop.");
-                    System.out.println("If your HP reaches 0, you lose.");
-                    break;
-                case 3:
-                    System.out.println("Bye!");
-                    break;
+            if (option == 1) {
+                playGame();
+            } else if (option == 2) {
+                System.out.println("Beat the enemy on all 5 floors.");
+                System.out.println("Spend your gold in the shop.");
+                System.out.println("If your HP reaches 0, you lose.");
+            } else if (option == 3) {
+                System.out.println("Bye!");
             }
         } while (option != 3);
     }
@@ -52,8 +41,9 @@ public class Main {
         String type = askClass();
 
         int maxHP = startHP(type);
-        int hp = maxHP;
-        int damage = startDamage(type);
+        hp = maxHP;
+        potions = 2;
+        specialReady = false;
         int weapon = 0; // 0 = no weapon, 1 to 3 = weapon level
         int gold = 0;
 
@@ -63,9 +53,7 @@ public class Main {
         for (int floor = 1; floor <= 5; floor++) {
             System.out.println("\n===== FLOOR " + floor + " =====");
 
-            // Combat, returns the HP left
-            int attack = damage + weaponDamage(weapon);
-            hp = fight(floor, hp, maxHP, attack, type);
+            fight(floor, maxHP, weapon, type);
 
             // Game over
             if (hp <= 0) {
@@ -80,7 +68,7 @@ public class Main {
             }
 
             // Gold reward
-            int reward = r.nextInt(50, 101);
+            int reward = randomNumber(50, 100);
             gold = gold + reward;
             System.out.println("You found " + reward + " gold!");
 
@@ -90,9 +78,12 @@ public class Main {
                 System.out.println("\n--- SHOP ---");
                 System.out.println("Gold: " + gold);
                 System.out.println("HP: " + hp + "/" + maxHP);
+                System.out.println("Potions: " + potions);
                 for (int i = 1; i <= 3; i++) {
                     System.out.print(i + ". " + weaponName(type, i));
                     System.out.print(" +" + weaponDamage(i) + " dmg");
+                    System.out.print(", " + critChance(type, i) + "% crit");
+                    System.out.print(", " + specialDamage(i) + " special dmg");
                     System.out.print(" - " + weaponPrice(i) + "g");
                     // Shows which weapon the player is using
                     if (i == weapon) {
@@ -100,7 +91,7 @@ public class Main {
                     }
                     System.out.println();
                 }
-                System.out.println("4. Potion +40 HP - 30g");
+                System.out.println("4. Buy 1 potion (heal " + POTION_HEAL + " HP in combat) - 30g");
                 System.out.println("5. Next floor");
                 System.out.print("Choose: ");
                 choice = askOption(1, 5);
@@ -122,15 +113,12 @@ public class Main {
 
                 // Buy a potion
                 if (choice == 4) {
-                    if (gold < 30 || hp == maxHP) {
-                        System.out.println("Not enough gold or HP is full.");
+                    if (gold < 30) {
+                        System.out.println("Not enough gold.");
                     } else {
-                        gold = gold - 30;
-                        hp = hp + 40;
-                        if (hp > maxHP) {
-                            hp = maxHP;
-                        }
-                        System.out.println("HP: " + hp + "/" + maxHP);
+                        gold -= 30;
+                        potions++;
+                        System.out.println("Bought 1 potion.");
                     }
                 }
             } while (choice != 5);
@@ -144,49 +132,42 @@ public class Main {
         System.out.println("*************************************");
     }
 
-    // COMBAT: one fight on one floor. Returns the player's HP at the end
-    // (0 = the player died).
-    static int fight(int floor, int hp, int maxHP, int attack, String type) {
+    static void fight(int floor, int maxHP, int weapon, String type) {
+        int attack = startDamage(type) + weaponDamage(weapon);
         // Enemy of this floor
         String enemy = "Slime";
         String special = "Slime Splash";
-        int enemyHP = 30;
+        int enemyHP = 50;
         int enemyAttack = 5;
         int interval = 4; // special attack every X turns
 
-        switch (floor) {
-            case 2:
-                enemy = "Goblin";
-                special = "Savage Strike";
-                enemyHP = 45;
-                enemyAttack = 8;
-                interval = 3;
-                break;
-            case 3:
-                enemy = "Skeleton";
-                special = "Bone Crusher";
-                enemyHP = 60;
-                enemyAttack = 12;
-                interval = 4;
-                break;
-            case 4:
-                enemy = "Orc";
-                special = "Crushing Blow";
-                enemyHP = 80;
-                enemyAttack = 15;
-                interval = 3;
-                break;
-            case 5:
-                enemy = "Lucifer, Keeper of Hell";
-                special = "Hellfire";
-                enemyHP = 120;
-                enemyAttack = 20;
-                interval = 3;
-                break;
+        if (floor == 2) {
+            enemy = "Goblin";
+            special = "Savage Strike";
+            enemyHP = 75;
+            enemyAttack = 8;
+            interval = 3;
+        } else if (floor == 3) {
+            enemy = "Skeleton";
+            special = "Bone Crusher";
+            enemyHP = 80;
+            enemyAttack = 12;
+            interval = 4;
+        } else if (floor == 4) {
+            enemy = "Orc";
+            special = "Crushing Blow";
+            enemyHP = 100;
+            enemyAttack = 15;
+            interval = 3;
+        } else if (floor == 5) {
+            enemy = "Lucifer, Keeper of Hell";
+            special = "Hellfire";
+            enemyHP = 120;
+            enemyAttack = 20;
+            interval = 3;
         }
 
         int enemyMaxHP = enemyHP;
-        int potions = 2; // potions for this fight
         int bonus = 0;   // extra damage after defending
         int turn = 1;
         boolean phaseTwo = false;
@@ -214,55 +195,59 @@ public class Main {
             System.out.println("\n--- TURN " + turn + " ---");
             healthBar("You", hp, maxHP);
             healthBar(enemy, enemyHP, enemyMaxHP);
+            System.out.println();
             System.out.println("Potions: " + potions);
-            System.out.println("1. Attack 2. Defend 3. Heal 4. Heavy Attack");
+            System.out.println();
+            System.out.println("1. Attack (" + critChance(type, weapon) + "% crit)");
+            System.out.println("2. Defend (+5 to next normal attack)");
+            System.out.println("3. Use potion (heal up to " + POTION_HEAL + " HP)");
+            if (specialReady) {
+                System.out.println("4. Special Move (" + specialDamage(weapon) + " damage) [READY TO USE!]");
+            } else {
+                System.out.println("4. Special Move (" + specialDamage(weapon) + " damage, requires a critical hit)");
+            }
             System.out.print("Choose: ");
             int option = askOption(1, 4);
             int dealt = 0;
 
-            switch (option) {
-                case 1:
-                    // Normal attack: random damage, chance of critical
-                    dealt = attack + r.nextInt(0, 6) + bonus;
-                    bonus = 0;
-                    if (isCritical(type)) {
-                        dealt = dealt * 2;
-                        System.out.println("CRITICAL HIT!");
-                    }
-                    break;
-                case 2:
-                    // Defend: half damage, +5 on the next attack
-                    incoming = incoming / 2;
-                    bonus = 5;
-                    System.out.println("You defend! Next attack +5.");
-                    break;
-                case 3:
-                    // Heal with a potion
-                    if (potions == 0 || hp == maxHP) {
-                        System.out.println("You can't heal now!");
-                        continue; // choose again, the enemy waits
-                    }
-                    potions--;
-                    hp = hp + 30;
-                    if (hp > maxHP) {
-                        hp = maxHP;
-                    }
-                    System.out.println("You heal. HP: " + hp);
-                    break;
-                case 4:
-                    // Heavy attack: the player chooses the power (decimal)
-                    // More power = more damage but less chance to hit
-                    System.out.print("Power (1.5 - 3.0): ");
-                    double power = askDecimal(1.5, 3.0);
-                    int chance = 100 - (int) (power * 25);
-                    if (r.nextInt(1, 101) <= chance) {
-                        dealt = (int) (attack * power) + bonus;
-                        System.out.println("HEAVY ATTACK HITS!");
-                    } else {
-                        System.out.println("Heavy attack missed!");
-                    }
-                    bonus = 0;
-                    break;
+            if (option == 1) {
+                // Normal attack: random damage, chance of critical
+                dealt = attack + randomNumber(0, 5) + bonus;
+                bonus = 0;
+                if (randomNumber(0, 99) < critChance(type, weapon)) {
+                    dealt = dealt * 2;
+                    specialReady = true;
+                    System.out.println("\n====================================");
+                    System.out.println("YOU LANDED A CRITICAL HIT!");
+                    System.out.println("Your Special Move is now unlocked!");
+                    System.out.println("You can now use your special move for the next turn.");
+                    System.out.println("====================================");
+                }
+            } else if (option == 2) {
+                // Defend: half damage, +5 on the next attack
+                incoming = incoming / 2;
+                bonus = 5;
+                System.out.println("You defend! Next normal attack +5.");
+            } else if (option == 3) {
+                // Heal with a potion
+                if (potions == 0 || hp == maxHP) {
+                    System.out.println("You can't heal now!");
+                    continue; // choose again, the enemy waits
+                }
+                potions--;
+                hp = hp + POTION_HEAL;
+                if (hp > maxHP) {
+                    hp = maxHP;
+                }
+                System.out.println("You heal. HP: " + hp);
+            } else if (option == 4) {
+                if (!specialReady) {
+                    System.out.println("Land a critical hit to ready your Special Move.");
+                    continue;
+                }
+                specialReady = false;
+                dealt = specialDamage(weapon);
+                System.out.println("SPECIAL MOVE HITS!");
             }
 
             // Apply the player's damage
@@ -288,7 +273,6 @@ public class Main {
         if (hp > 0) {
             System.out.println("\nYou defeated " + enemy + "!");
         }
-        return hp;
     }
 
     // Prints a health bar of 20 characters
@@ -304,24 +288,29 @@ public class Main {
         System.out.println("] " + name + " " + hp + "/" + maxHP);
     }
 
-    // Critical hit: archers 25%, the other classes 15%
-    static boolean isCritical(String type) {
-        int roll = r.nextInt(1, 101);
+    static int critChance(String type, int weapon) {
+        int base = 15;
         if (type.equals("archer")) {
-            return roll <= 25;
+            base = 25;
         }
-        return roll <= 15;
+        return base + 3 * weapon;
     }
 
-    // Asks for a decimal between min and max until it is valid
-    static double askDecimal(double min, double max) {
-        double value = sc.nextDouble();
-        while (value < min || value > max) {
-            System.out.print("Invalid. Choose " + min + " - " + max + ": ");
-            value = sc.nextDouble();
+    static int specialDamage(int weapon) {
+        if (weapon == 1) {
+            return 45;
+        } else if (weapon == 2) {
+            return 55;
+        } else if (weapon == 3) {
+            return 75;
+        } else {
+            return 32;
         }
-        sc.nextLine();
-        return value;
+    }
+
+    // Random integer between min and max, including both endpoints
+    static int randomNumber(int min, int max) {
+        return min + (int) (Math.random() * (max - min + 1));
     }
 
     // Asks for a number between min and max until it is valid
@@ -339,7 +328,7 @@ public class Main {
     static String askName() {
         System.out.print("Hero name: ");
         String name = sc.nextLine().trim();
-        while (name.length() == 0) {
+        while (name.isEmpty()) {
             System.out.print("Name can't be empty: ");
             name = sc.nextLine().trim();
         }
@@ -382,42 +371,53 @@ public class Main {
 
     // Price of each weapon level
     static int weaponPrice(int level) {
-        switch (level) {
-            case 1: return 50;
-            case 2: return 110;
-            default: return 200;
+        if (level == 1) {
+            return 50;
+        } else if (level == 2) {
+            return 110;
+        } else {
+            return 200;
         }
     }
 
     // Extra damage of each weapon level (0 = no weapon)
     static int weaponDamage(int level) {
-        switch (level) {
-            case 1: return 10;
-            case 2: return 15;
-            case 3: return 30;
-            default: return 0;
+        if (level == 1) {
+            return 10;
+        } else if (level == 2) {
+            return 15;
+        } else if (level == 3) {
+            return 30;
+        } else {
+            return 0;
         }
     }
 
     // Weapon name for each class and level
     static String weaponName(String type, int level) {
         if (type.equals("warrior")) {
-            switch (level) {
-                case 1: return "Demon-Slayer Sword";
-                case 2: return "Demon-Dweller Sword";
-                default: return "Demon-Slasher Sword";
+            if (level == 1) {
+                return "Demon-Slayer Sword";
+            } else if (level == 2) {
+                return "Demon-Dweller Sword";
+            } else {
+                return "Demon-Slasher Sword";
             }
         } else if (type.equals("mage")) {
-            switch (level) {
-                case 1: return "Scepter";
-                case 2: return "Elder Wand";
-                default: return "Staff of Ainz Ooal Gown";
+            if (level == 1) {
+                return "Scepter";
+            } else if (level == 2) {
+                return "Elder Wand";
+            } else {
+                return "Staff of Ainz Ooal Gown";
             }
         } else {
-            switch (level) {
-                case 1: return "Compound Bow";
-                case 2: return "Erdtree Bow";
-                default: return "Spirit of Euros";
+            if (level == 1) {
+                return "Compound Bow";
+            } else if (level == 2) {
+                return "Erdtree Bow";
+            } else {
+                return "Spirit of Euros";
             }
         }
     }
