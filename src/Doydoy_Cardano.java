@@ -14,7 +14,7 @@
 
 import java.util.Scanner;
 
-public class Main {
+public class Doydoy_Cardano {
 
     static Scanner sc = new Scanner(System.in);
 
